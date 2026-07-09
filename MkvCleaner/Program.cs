@@ -59,40 +59,43 @@ class Program
 
         logger.LogInformation($"Path to mkvmerge: '{request.MkvMergeToolPath}'");
 
-        var dir = Path.GetDirectoryName(request.FilePath)!;
-        var ext = Path.GetExtension(request.FilePath);
-        var outputFilePath = request.FilePath;
-        var tempFilePath = Path.Join(dir, Path.GetFileName(Path.GetTempFileName()) + ext);
+        foreach(var filePath in request.FilePaths)
+        {
+            var dir = Path.GetDirectoryName(filePath)!;
+            var ext = Path.GetExtension(filePath);
+            var outputFilePath = filePath;
+            var tempFilePath = Path.Join(dir, Path.GetFileName(Path.GetTempFileName()) + ext);
 
-        try 
-        {
-            logger.LogInformation($"Using media file path '{request.FilePath}' ...");
-            File.Move(request.FilePath, tempFilePath); 
-        }
-        catch (Exception ex) 
-        {
-            logger.LogError(ex, ex.Message);
-            logger.LogError(ex, ex.StackTrace);
-            return;
-        }
-
-        if (!File.Exists(tempFilePath)) { logger.LogInformation("Failed to create temporary file."); return; }
-        
-        try 
-        { 
-            Clean(request.MkvMergeToolPath, tempFilePath, outputFilePath, logger); 
-            if(File.Exists(tempFilePath)) File.Delete(tempFilePath);
-        }
-        catch (Exception ex) 
-        {
-            logger.LogError(ex, ex.Message);
-            logger.LogError(ex, ex.StackTrace);
-            if(File.Exists(tempFilePath))
+            try
             {
-                logger.LogInformation($"Restoring original file from temporary file ...");
-                File.Move(tempFilePath, request.FilePath);
+                logger.LogInformation($"Processing file: '{filePath}' ...");
+                File.Move(filePath, tempFilePath);
             }
-            return;
+            catch (Exception ex)
+            {
+                logger.LogError(ex, ex.Message);
+                logger.LogError(ex, ex.StackTrace);
+                return;
+            }
+
+            if (!File.Exists(tempFilePath)) { logger.LogInformation("Failed to create temporary file."); return; }
+
+            try
+            {
+                Clean(request.MkvMergeToolPath, tempFilePath, outputFilePath, logger);
+                if (File.Exists(tempFilePath)) File.Delete(tempFilePath);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, ex.Message);
+                logger.LogError(ex, ex.StackTrace);
+                if (File.Exists(tempFilePath))
+                {
+                    logger.LogInformation($"Restoring original file from temporary file ...");
+                    File.Move(tempFilePath, filePath);
+                }
+                return;
+            }
         }
     }
 

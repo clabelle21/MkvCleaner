@@ -2,7 +2,7 @@
   "profiles": {
     "MkvCleaner": {
       "commandName": "Project",
-      "commandLineArgs": "\"E:\\Downloads\\Test\\test.mkv\""
+      "commandLineArgs": "\"E:\\Downloads\\Test\\Featurettes\""
     }
   }
 }

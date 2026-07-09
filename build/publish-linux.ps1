@@ -14,12 +14,6 @@ $PublishedBinary = Join-Path `
     $ProjectDir `
     "bin\Release\net8.0\linux-musl-x64\publish\MkvCleaner"
 
-# Docker app destination
-$DestinationDir = "D:\MediaServer\Services\MkvProcessor\app"
-
-# Destination file path
-$DestinationFile = Join-Path $DestinationDir "MkvCleaner"
-
 Write-Host "Solution Root:     $SolutionRoot"
 Write-Host "Project Directory: $ProjectDir"
 
@@ -27,12 +21,6 @@ Write-Host "Project Directory: $ProjectDir"
 if (!(Test-Path $ProjectDir)) {
     Write-Error "Project directory not found: $ProjectDir"
     exit 1
-}
-
-# Ensure destination exists
-if (!(Test-Path $DestinationDir)) {
-    Write-Host "Creating destination directory..."
-    New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
 }
 
 Push-Location $ProjectDir
@@ -59,16 +47,39 @@ try {
         throw "Published binary not found: $PublishedBinary"
     }
 
-    Write-Host ""
-    Write-Host "Copying binary to Docker app directory..."
+    # Docker app destination
+    $DestinationDirs = @(
+        "D:\MediaServer\Services\Radarr\app",
+        "D:\MediaServer\Services\Sonarr\app")
 
-    Copy-Item `
-        -Path $PublishedBinary `
-        -Destination $DestinationFile `
-        -Force
+    foreach($DestinationDir in $DestinationDirs)
+    {
+        try {
+            # Ensure destination exists
+            if (!(Test-Path $DestinationDir)) {
+                Write-Host "Creating destination directory..."
+                New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
+            }
 
-    Write-Host "Copied successfully:"
-    Write-Host "$DestinationFile"
+            # Destination file path
+            $DestinationFile = Join-Path $DestinationDir "MkvCleaner"
+            
+            Write-Host ""
+            Write-Host "Copying binary to Docker app directory..."
+
+            Copy-Item `
+                -Path $PublishedBinary `
+                -Destination $DestinationFile `
+                -Force
+
+            Write-Host "Copied successfully:"
+            Write-Host "$DestinationFile"
+        }
+        catch {
+            # $_ references the current exception/error record
+            Write-Host "An error occurred copying binary to destination folder: $_"
+        }
+    }
 }
 finally {
     Pop-Location

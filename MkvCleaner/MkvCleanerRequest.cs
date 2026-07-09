@@ -10,18 +10,30 @@ namespace MkvCleaner
         private const string DEFAULT_MKV_TOOL_PATH = "mkvmerge";
 
         public string MkvMergeToolPath { get; private set; }
-        public string FilePath { get; private set; } = string.Empty;
-        public bool StripNonEnglishAudio { get; private set; } = true;
-        public bool StripNonEnglishSubtitles { get; private set; } = true;
-        public bool StripChapters { get; private set; } = true;
-        public bool StripGlobalTags { get; private set; } = true;
+        public string[] FilePaths { get; private set; }
+        public bool StripNonEnglishAudio { get; private set; }
+        public bool StripNonEnglishSubtitles { get; private set; }
+        public bool StripChapters { get; private set; }
+        public bool StripGlobalTags { get; private set; }
 
         public MkvCleanerRequest(string[] args, ILogger<MkvCleanerRequest> logger)
         {
             _logger = logger;
-            var filePathArg = new Argument<string>("file") { Description = "The path to the file to process" };
-            var mkvMergeToolPathArg = new Argument<string>("mkvMergePath") 
-            { 
+            MkvMergeToolPath = string.Empty;
+            FilePaths = [];
+            StripNonEnglishAudio = true;
+            StripNonEnglishSubtitles = true;
+            StripChapters = true;
+            StripGlobalTags = true;
+
+            Parse(args);
+        }
+
+        private void Parse(string[] args)
+        {
+            var inputPathArg = new Argument<string>("input-path") { Description = "The path to the file or folder to process" };
+            var mkvMergeToolPathArg = new Argument<string>("mkvMergePath")
+            {
                 Description = "The path to the mkvmerge tool",
                 DefaultValueFactory = _ => DEFAULT_MKV_TOOL_PATH
             };
@@ -47,32 +59,50 @@ namespace MkvCleaner
             };
             var rootCommand = new RootCommand("MKV Cleaner Tool")
             {
-                filePathArg,
+                inputPathArg,
                 mkvMergeToolPathArg,
                 stripNonEnglishAudio,
                 stripNonEnglishSubtitles,
                 stripChapters,
                 stripGlobalTags
             };
+            var parseResult = rootCommand.Parse(args);
 
-            ParseResult parseResult = rootCommand.Parse(args);
+            // Validate and process input path argument
+            string inputPath;
             try
             {
-                FilePath = parseResult.GetValue<string>(filePathArg) ?? throw new ArgumentException();
+                inputPath = parseResult.GetValue<string>(inputPathArg) ?? throw new ArgumentException();
             }
             catch
             {
-                throw new ArgumentException("No argument provided for file path. " +
-                    "Please provide the path to the MKV file to process as the first argument, " +
-                    "or use --file=\"filepath\".");
+                throw new ArgumentException("No argument provided for input path. " +
+                    "Please provide the path to the file/folder to process as the first argument, " +
+                    "or use --input-path=\"file or folder path\".");
             }
-            MkvMergeToolPath = parseResult.GetValue<string>(mkvMergeToolPathArg) ?? DEFAULT_MKV_TOOL_PATH;
-            StripNonEnglishAudio = parseResult.GetValue<bool>(stripNonEnglishAudio);
-            StripNonEnglishSubtitles = parseResult.GetValue<bool>(stripNonEnglishSubtitles);
-            StripChapters = parseResult.GetValue<bool>(stripChapters);
-            StripGlobalTags = parseResult.GetValue<bool>(stripGlobalTags);
 
-            if(string.IsNullOrWhiteSpace(MkvMergeToolPath) &&
+            if (File.Exists(inputPath))
+            {
+                // input is single file
+                FilePaths = FilePaths.Append(inputPath).ToArray();
+            }
+            else if (Directory.Exists(inputPath))
+            {
+                // input is folder - get all mkv files in folder and subfolders
+                var files = Directory.GetFiles(inputPath, "*.*", SearchOption.AllDirectories)
+                    .Where(f => f.EndsWith(".mkv", StringComparison.InvariantCultureIgnoreCase))
+                    .ToArray();
+                FilePaths = FilePaths.Concat(files).ToArray();
+            }
+            else
+            {
+                throw new FileNotFoundException($"The file '{inputPath}' does not exist.", inputPath);
+            }
+
+            // Validate and process mkv merge tool path argument
+            MkvMergeToolPath = parseResult.GetValue<string>(mkvMergeToolPathArg) ?? DEFAULT_MKV_TOOL_PATH;
+
+            if (string.IsNullOrWhiteSpace(MkvMergeToolPath) &&
                 !MkvMergeToolPath.Equals(DEFAULT_MKV_TOOL_PATH, StringComparison.InvariantCultureIgnoreCase))
             {
                 if (!File.Exists(MkvMergeToolPath))
@@ -81,10 +111,11 @@ namespace MkvCleaner
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(FilePath) || !File.Exists(FilePath))
-            {
-                throw new FileNotFoundException($"The file '{FilePath}' does not exist.", FilePath);
-            }
+            // Assign remaining options
+            StripNonEnglishAudio = parseResult.GetValue<bool>(stripNonEnglishAudio);
+            StripNonEnglishSubtitles = parseResult.GetValue<bool>(stripNonEnglishSubtitles);
+            StripChapters = parseResult.GetValue<bool>(stripChapters);
+            StripGlobalTags = parseResult.GetValue<bool>(stripGlobalTags);
         }
     }
 }
