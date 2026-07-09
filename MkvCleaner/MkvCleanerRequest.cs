@@ -84,7 +84,11 @@ namespace MkvCleaner
             if (File.Exists(inputPath))
             {
                 // input is single file
-                FilePaths = FilePaths.Append(inputPath).ToArray();
+                // check if it is an mkv file
+                if (Path.GetExtension(inputPath).Equals(".mkv", StringComparison.InvariantCultureIgnoreCase))
+                {
+                    FilePaths = FilePaths.Append(inputPath).ToArray();
+                }
             }
             else if (Directory.Exists(inputPath))
             {

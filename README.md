@@ -58,12 +58,14 @@ MkvCleaner/
 ├── MkvCleanerRequest.cs
 ├── MkvMergeClient.cs
 ├── MkvMergeOptions.cs
+├── MkvMergeOptionsBuilder.cs
 ├── Logging/
 │   ├── FileLogger.cs
 │   └── FileLoggerProvider.cs
 │
 ├── build/
-│   └── publish.ps1
+│   └── publish-linux.ps1
+│   └── publish-windows.ps1
 │
 └── bin/
 ```
@@ -152,6 +154,14 @@ MkvCleaner "/tv/file.mkv" \
   --strip-global-tags
 ```
 
+## Provide Directory Path
+
+```sh
+MkvCleaner "/tv/show folder"
+```
+
+Will process all files of type .mkv in directory.
+
 ---
 
 # Command Line Arguments
@@ -167,57 +177,102 @@ MkvCleaner "/tv/file.mkv" \
 
 ---
 
-# Docker Integration
+# Sonarr Integration
 
-## MkvProcessor Container
+## Custom Sonarr Dockerfile with mkvtoolnix Dependency
 
-Example compose section:
+```dockerfile
+FROM lscr.io/linuxserver/sonarr:latest
 
-```yaml
-mkvprocessor:
-  build:
-    context: ./MkvProcessor
-  container_name: mkvprocessor
-  volumes:
-    - "/e/TV Shows:/tv"
-    - "/e/Movies:/movies"
-    - ./MkvProcessor/logs:/logs
+RUN apk add --no-cache \
+    mkvtoolnix
+
+# Create application directories
+RUN mkdir -p /usr/local/bin/MkvCleaner \
+    && mkdir -p /usr/local/bin/MkvCleaner/logs
+
+# Copy executable
+COPY app/MkvCleaner /usr/local/bin/MkvCleaner/MkvCleaner
+
+# Make executable
+RUN chmod +x /usr/local/bin/MkvCleaner/MkvCleaner
 ```
 
 ---
 
-# Sonarr Integration
-
 ## Custom Script
+
+In Sonarr, add a custom script by navigating to Settings > Connect. Select "Custom Script", and select only triggers "On File Import". Provide a path to a .sh file that has contents:
 
 ```sh
 #!/bin/sh
 
+LOGFILE=/tmp/clean-episode-file.log
+echo "===================================" > "$LOGFILE"
+date >> "$LOGFILE"
+echo "====== CLEAN EPISODE FILE START =====" >> "$LOGFILE"
+
+echo "Episode file path: $sonarr_episodefile_path" >> "$LOGFILE"
+
 if [ -z "$sonarr_episodefile_path" ]; then
-  exit 0
+    echo "No file provided. Exiting ..." >> "$LOGFILE"
+else
+    /usr/local/bin/MkvCleaner/MkvCleaner "$sonarr_episodefile_path" >> "$LOGFILE" 2>&1
+    EXIT_CODE=$?
+    echo "MkvCleaner exit code: $EXIT_CODE" >> "$LOGFILE"
 fi
 
-docker exec mkvprocessor \
-  /app/MkvCleaner \
-  "$sonarr_episodefile_path"
+exit 0
 ```
 
 ---
 
 # Radarr Integration
 
-Equivalent Radarr variable:
+## Custom Radarr Dockerfile with mkvtoolnix Dependency
 
-```sh
-$radarr_moviefile_path
+```dockerfile
+FROM lscr.io/linuxserver/radarr:latest
+
+RUN apk add --no-cache \
+    mkvtoolnix
+
+# Create application directories
+RUN mkdir -p /usr/local/bin/MkvCleaner \
+    && mkdir -p /usr/local/bin/MkvCleaner/logs
+
+# Copy executable
+COPY app/MkvCleaner /usr/local/bin/MkvCleaner/MkvCleaner
+
+# Make executable
+RUN chmod +x /usr/local/bin/MkvCleaner/MkvCleaner
 ```
 
-Example:
+---
+
+## Custom Script
+
+In Radarr, add a custom script by navigating to Settings > Connect. Select "Custom Script", and select only triggers "On File Import". Provide a path to a .sh file that has contents:
 
 ```sh
-docker exec mkvprocessor \
-  /app/MkvCleaner \
-  "$radarr_moviefile_path"
+#!/bin/sh
+
+LOGFILE=/tmp/clean-movie-file.log
+echo "===================================" > "$LOGFILE"
+date >> "$LOGFILE"
+echo "====== CLEAN MOVIE FILE START =====" >> "$LOGFILE"
+
+echo "Movie file path: $radarr_moviefile_path" >> "$LOGFILE"
+
+if [ -z "$radarr_moviefile_path" ]; then
+    echo "No file provided. Exiting ..." >> "$LOGFILE"
+else
+    /usr/local/bin/MkvCleaner/MkvCleaner "$radarr_moviefile_path" >> "$LOGFILE" 2>&1
+    EXIT_CODE=$?
+    echo "MkvCleaner exit code: $EXIT_CODE" >> "$LOGFILE"
+fi
+
+exit 0
 ```
 
 ---
@@ -242,7 +297,7 @@ Produces:
 
 # Automated Publishing Script
 
-`build/publish.ps1`
+`build/publish-linux.ps1`
 
 Responsibilities:
 - publish Linux binary
@@ -255,23 +310,8 @@ Responsibilities:
 Published executable copied to:
 
 ```text
-D:\MediaServer\Services\MkvProcessor\app\MkvCleaner
-```
-
----
-
-# Running Locally in Container
-
-## Open Shell
-
-```pwsh
-docker exec -it mkvprocessor sh
-```
-
-## Manual Test
-
-```sh
-/app/MkvCleaner "/tv/test.mkv"
+D:\MediaServer\Services\Radarr\app\MkvCleaner
+D:\MediaServer\Services\Sonarr\app\MkvCleaner
 ```
 
 ---

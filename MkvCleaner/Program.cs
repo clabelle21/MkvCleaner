@@ -21,7 +21,6 @@ class Program
         var logPath = Path.GetFullPath(
             Path.Combine(
                 AppContext.BaseDirectory,
-                "..",
                 "logs",
                 "mkvcleaner.log"));
         var services = new ServiceCollection()
@@ -39,7 +38,7 @@ class Program
             .BuildServiceProvider();
         var logger = services.GetRequiredService<ILogger<Program>>();
 
-        logger.LogInformation($"Log file: {Path.Join(AppContext.BaseDirectory, "..", "logs", "mkvcleaner.log")}");
+        logger.LogInformation($"Log file: {Path.Join(AppContext.BaseDirectory, "logs", "mkvcleaner.log")}");
         logger.LogInformation($"Starting MKV Cleaner Tool ...");
 
         MkvCleanerRequest request = null!;
